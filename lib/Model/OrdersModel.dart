@@ -46,6 +46,8 @@ class OrdersModel {
   double? pricingZoneFee;
   double? pricingEcaFee;
   double? routeDistanceKm;
+  double? serviceFee;
+  String? discountDetails;
 	List<OrderDetailModel>? orderDetails;
   UsersModel? usersModel;
 
@@ -60,7 +62,8 @@ class OrdersModel {
     this.isPreparing, this.isDriverEnRouteToPickup, this.isPickedUpFromRestaurant,
     this.isOutForDelivery, this.isDeliveryConfirmed, this.isDelivered,
     this.statusCode, this.pricingSource, this.pricingFromZone, this.pricingToZone,
-    this.pricingZoneFee, this.pricingEcaFee, this.routeDistanceKm});
+    this.pricingZoneFee, this.pricingEcaFee, this.routeDistanceKm,
+    this.serviceFee, this.discountDetails});
 
 	factory OrdersModel.fromJson(Map<String, dynamic> json){
     final parsedDate = DateTime.tryParse(json['orderDate']?.toString() ?? '') ??
@@ -100,12 +103,17 @@ class OrdersModel {
           pricingEcaFee:
               double.tryParse(json['pricingEcaFee']?.toString() ?? ''),
           routeDistanceKm: double.tryParse(
-              json['routeDistanceKm']?.toString() ?? ''));
+              json['routeDistanceKm']?.toString() ?? ''),
+          serviceFee: double.tryParse(
+                  (json['serviceFee'] ?? json['ServiceFee'] ?? 0).toString()) ??
+              0,
+          discountDetails: (json['discountDetails'] ?? json['DiscountDetails'])
+              ?.toString());
   }
 
 	Map<String, dynamic> toJson(){
       List<Map<String,dynamic>> details=orderDetails!.map((e) => e.toJson()).toList();
    return { 'restaurantId':restaurantId,'userId':userId,'total':total,'notes':notes,'functionPoint':functionPoint,'promoCode':promoCode,
-    'totalDiscount':totalDiscount,'netAmount':netAmount,'costDelivery':costDelivery,'users':usersModel?.toJson(),'orderDetails':details
+    'totalDiscount':totalDiscount,'netAmount':netAmount,'costDelivery':costDelivery,'serviceFee':serviceFee ?? 0,'users':usersModel?.toJson(),'orderDetails':details
   };}
 }

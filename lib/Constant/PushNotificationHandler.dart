@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:onesignal_flutter/onesignal_flutter.dart';
 import 'package:romanaappflutter/Constant/driver_tracking_navigation.dart';
 import 'package:romanaappflutter/Constant/order_refresh_coordinator.dart';
 import 'package:romanaappflutter/Constant/order_status_helper.dart';
@@ -12,36 +11,25 @@ import 'package:romanaappflutter/views/PostOrderRatingView.dart';
 import 'package:romanaappflutter/views/notification.dart';
 import 'package:romanaappflutter/views/orderdeitals.dart';
 
-/// Wires OneSignal foreground / open handlers to show in-app UI.
+/// يعرض إشعار الطلب داخل التطبيق ويفتح الشاشة المناسبة عند الضغط.
 class PushNotificationHandler {
-  static bool _registered = false;
+  static Future<void> handleForeground({
+    required String title,
+    required String body,
+    Map<String, dynamic>? data,
+  }) async {
+    final orderId = int.tryParse(data?['orderId']?.toString() ?? '');
+    if ((data?['type'] ?? '').toString() == 'order_status' && orderId != null) {
+      await OrderRefreshCoordinator.refreshForOrder(orderId);
+    }
+    showInAppBanner(title: title, body: body, data: data);
+    if (Get.isRegistered<AppBadgeController>()) {
+      Get.find<AppBadgeController>().bumpNotification();
+    }
+  }
 
-  static void register() {
-    if (_registered) return;
-    _registered = true;
-
-    // FOREGROUND: show in-app banner AND let the system display the notification
-    // in the tray (so the user always sees it, even when the app is open).
-    OneSignal.Notifications.addForegroundWillDisplayListener((event) async {
-      final data = event.notification.additionalData;
-      final orderId = int.tryParse(data?['orderId']?.toString() ?? '');
-      if ((data?['type'] ?? '').toString() == 'order_status' && orderId != null) {
-        await OrderRefreshCoordinator.refreshForOrder(orderId);
-      }
-      showInAppBanner(
-        title: event.notification.title ?? 'إشعار جديد',
-        body: event.notification.body ?? '',
-        data: data,
-      );
-      if (Get.isRegistered<AppBadgeController>()) {
-        Get.find<AppBadgeController>().bumpNotification();
-      }
-    });
-
-    // BACKGROUND/CLOSED TAP: navigate to relevant screen
-    OneSignal.Notifications.addClickListener((event) {
-      _navigateForData(event.notification.additionalData);
-    });
+  static void handleOpen(Map<String, dynamic>? data) {
+    _navigateForData(data);
   }
 
   static void showInAppBanner({

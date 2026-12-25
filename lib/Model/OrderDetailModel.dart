@@ -26,12 +26,15 @@ class OrderDetailModel {
   String? selectedSizeName;
   double? selectedSizePrice;
   String? selectedIngredients;
+  double? originalPrice;
+  double lineDiscount;
 
   double get unitPrice => price ?? 0;
 
 	OrderDetailModel({ this.orderDetailId, this.orderId,required this.productsId,required this.price,required this.count,required this.productsName
   ,this.notes2,required this.productsDetails,required this.productsImage,required this.subCategoriesName, this.orderNo, this.orderDate,required this.restaurantId, this.userId, this.total, this.totalDiscount, this.netAmount, this.isCancel, this.isApporve, this.isDone,
-  this.selectedSizeId, this.selectedSizeName, this.selectedSizePrice, this.selectedIngredients});
+  this.selectedSizeId, this.selectedSizeName, this.selectedSizePrice, this.selectedIngredients,
+  this.originalPrice, this.lineDiscount = 0});
 
 	factory OrderDetailModel.fromJson(Map<String, dynamic> json) {
     return OrderDetailModel(orderDetailId: json['orderDetailId'], 
@@ -50,8 +53,10 @@ class OrderDetailModel {
         isDone: json['isDone'],notes2: json['notes2'],
         selectedSizeId: json['selectedSizeId'],
         selectedSizeName: json['selectedSizeName'],
-        selectedSizePrice: double.tryParse(json['selectedSizePrice']?.toString() ?? ''),
-        selectedIngredients: json['selectedIngredients']);
+        selectedSizePrice: double.tryParse((json['selectedSizePrice'] ?? json['SelectedSizePrice'])?.toString() ?? ''),
+        selectedIngredients: (json['selectedIngredients'] ?? json['SelectedIngredients'])?.toString(),
+        originalPrice: double.tryParse((json['originalPrice'] ?? json['OriginalPrice'])?.toString() ?? ''),
+        lineDiscount: double.tryParse((json['lineDiscount'] ?? json['LineDiscount'])?.toString() ?? '') ?? 0);
   }
   static int _parseRestaurantId(dynamic value) {
     if (value == null || value == '') return 0;

@@ -17,6 +17,16 @@ class SendOrder extends StatefulWidget {
 class _SendOrder extends State<SendOrder> {
   final SendOrderController _controller = Get.put(SendOrderController());
   final _formKey = GlobalKey<FormState>();
+
+  @override
+  void initState() {
+    super.initState();
+    // ضمان ظهور العنوان الافتراضي في الهيدر عند كل فتح للشاشة
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _controller.prepareCheckout();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -51,6 +61,7 @@ class _SendOrder extends State<SendOrder> {
                     init: _controller,
                     builder: (controller) => Column(
                       children: [
+                        _buildCheckoutAlerts(),
                         ListView.builder(
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
@@ -121,114 +132,6 @@ class _SendOrder extends State<SendOrder> {
                             key: _formKey,
                             child: Column(
                               children: [
-                                // Container(
-                                //   decoration: BoxDecoration(
-                                //     color: Theme.of(context)
-                                //         .secondaryHeaderColor, // Set your desired background color here
-                                //     borderRadius: BorderRadius.circular(
-                                //         8.0), // Optional: Add rounded corners
-                                //   ),
-                                //   margin: const EdgeInsets.symmetric(
-                                //       horizontal: 15, vertical: 10),
-                                //   width: double.infinity,
-                                //   child: TextFormField(
-                                //       controller: controller.nameController,
-                                //       validator: (value) {
-                                //         if (value == null || value.isEmpty) {
-                                //           return 'اكتب اسمك الكامل';
-                                //         }
-                                //         return null;
-                                //       },
-                                //       decoration: const InputDecoration(
-                                //         hintTextDirection: TextDirection.rtl,
-                                //         hintText: 'اسمك الكامل',
-                                //         contentPadding: EdgeInsets.all(15),
-                                //         border: OutlineInputBorder(
-                                //           borderSide: BorderSide.none,
-                                //         ),
-                                //       )),
-                                // ),
-                                // Container(
-                                //   decoration: BoxDecoration(
-                                //     color: Theme.of(context)
-                                //         .secondaryHeaderColor, // Set your desired background color here
-                                //     borderRadius: BorderRadius.circular(
-                                //         8.0), // Optional: Add rounded corners
-                                //   ),
-                                //   margin: const EdgeInsets.symmetric(
-                                //       horizontal: 15, vertical: 10),
-                                //   width: double.infinity,
-                                //   child: TextFormField(
-                                //       controller: controller.phoneController,
-                                //       validator: (value) {
-                                //         if (value == null || value.isEmpty) {
-                                //           return 'اكتب رقم الهاتف';
-                                //         }
-                                //         return null;
-                                //       },
-                                //       decoration: const InputDecoration(
-                                //         hintTextDirection: TextDirection.rtl,
-                                //         hintText: 'رقم الهاتف',
-                                //         contentPadding: EdgeInsets.all(15),
-                                //         border: OutlineInputBorder(
-                                //           borderSide: BorderSide.none,
-                                //         ),
-                                //       )),
-                                // ),
-                                // Container(
-                                //   decoration: BoxDecoration(
-                                //     color: Theme.of(context)
-                                //         .secondaryHeaderColor, // Set your desired background color here
-                                //     borderRadius: BorderRadius.circular(
-                                //         8.0), // Optional: Add rounded corners
-                                //   ),
-                                //   margin: const EdgeInsets.symmetric(
-                                //       horizontal: 15, vertical: 10),
-                                //   width: double.infinity,
-                                //   child: TextFormField(
-                                //       controller: controller.addressController,
-                                //       validator: (value) {
-                                //         if (value == null || value.isEmpty) {
-                                //           return 'اكتب عنوانك الكامل';
-                                //         }
-                                //         return null;
-                                //       },
-                                //       decoration: const InputDecoration(
-                                //         hintTextDirection: TextDirection.rtl,
-                                //         hintText: 'عنوانك',
-                                //         contentPadding: EdgeInsets.all(15),
-                                //         border: OutlineInputBorder(
-                                //           borderSide: BorderSide.none,
-                                //         ),
-                                //       )),
-                                // ),
-                                // Container(
-                                //   decoration: BoxDecoration(
-                                //     color: Theme.of(context)
-                                //         .secondaryHeaderColor, // Set your desired background color here
-                                //     borderRadius: BorderRadius.circular(
-                                //         8.0), // Optional: Add rounded corners
-                                //   ),
-                                //   margin: const EdgeInsets.symmetric(
-                                //       horizontal: 15, vertical: 10),
-                                //   width: double.infinity,
-                                //   child: TextFormField(
-                                //       controller: controller.pointController,
-                                //       validator: (value) {
-                                //         if (value == null || value.isEmpty) {
-                                //           return 'اكتب اقرب نقطة دالة';
-                                //         }
-                                //         return null;
-                                //       },
-                                //       decoration: const InputDecoration(
-                                //         hintTextDirection: TextDirection.rtl,
-                                //         hintText: 'اقرب نقطة دالة',
-                                //         contentPadding: EdgeInsets.all(15),
-                                //         border: OutlineInputBorder(
-                                //           borderSide: BorderSide.none,
-                                //         ),
-                                //       )),
-                                // ),
                                 Container(
                                   decoration: BoxDecoration(
                                     color: Theme.of(context)
@@ -519,6 +422,81 @@ class _SendOrder extends State<SendOrder> {
       );
   }
 
+  Widget _buildCheckoutAlerts() {
+    return Obx(() {
+      final mismatch = _controller.showAddressMismatchWarning.value;
+      final zoneErr = _controller.restaurantZoneError.value;
+      final zoneBad = !_controller.restaurantServesAddress.value &&
+          zoneErr.isNotEmpty &&
+          !_controller.islodedQuote.value;
+      if (!mismatch && !zoneBad) return const SizedBox.shrink();
+
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+        child: Column(
+          children: [
+            if (zoneBad)
+              _alertBanner(
+                color: Colors.red.shade700,
+                bg: Colors.red.shade50,
+                icon: Icons.wrong_location_outlined,
+                text: zoneErr,
+              ),
+            if (mismatch) ...[
+              if (zoneBad) const SizedBox(height: 8),
+              _alertBanner(
+                color: Colors.orange.shade800,
+                bg: Colors.orange.shade50,
+                icon: Icons.info_outline,
+                text: _controller.addressDeviceDistanceKm.value > 0
+                    ? 'checkout.address_mismatch_km'.trParams({
+                        'km': _controller.addressDeviceDistanceKm.value
+                            .toStringAsFixed(1),
+                      })
+                    : 'checkout.address_mismatch'.tr,
+              ),
+            ],
+          ],
+        ),
+      );
+    });
+  }
+
+  Widget _alertBanner({
+    required Color color,
+    required Color bg,
+    required IconData icon,
+    required String text,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: color, size: 20),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              textAlign: TextAlign.right,
+              style: GoogleFonts.cairo(
+                fontSize: 12.5,
+                color: color,
+                fontWeight: FontWeight.w600,
+                height: 1.35,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildCostSummaryCard(BuildContext context) {
     final primary = Theme.of(context).primaryColor;
     return Container(
@@ -568,6 +546,27 @@ class _SendOrder extends State<SendOrder> {
                 valueColor: Colors.green.shade700,
               ),
             ],
+            if (_controller.discountDetails.value.trim().isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Text(
+                  _controller.discountDetails.value,
+                  textAlign: TextAlign.right,
+                  style: GoogleFonts.cairo(
+                    fontSize: 12,
+                    color: Colors.green.shade800,
+                  ),
+                ),
+              ),
+            ],
+            _costDivider(),
+            _costLine(
+              icon: Icons.room_service_outlined,
+              label: 'أجور الخدمة',
+              value: OrderStatusHelper.formatIqd(_controller.serviceFee.value),
+              color: primary,
+            ),
             const SizedBox(height: 12),
             Container(
               width: double.infinity,
@@ -591,7 +590,7 @@ class _SendOrder extends State<SendOrder> {
                           )
                         : Text(
                             OrderStatusHelper.formatIqd(
-                                _controller.netAmount.value),
+                                _controller.amountDue),
                             textAlign: TextAlign.left,
                             style: GoogleFonts.cairo(
                               fontSize: 18,
@@ -601,7 +600,7 @@ class _SendOrder extends State<SendOrder> {
                           ),
                   ),
                   Text(
-                    'المبلغ الكلي',
+                    'المبلغ المستحق',
                     style: GoogleFonts.cairo(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
@@ -670,24 +669,65 @@ class _SendOrder extends State<SendOrder> {
       );
 
   // ignore: non_constant_identifier_names
-  AppBar MyAppBar() {
+  PreferredSizeWidget MyAppBar() {
+    final primary = Theme.of(context).primaryColor;
     return AppBar(
-        leading: IconButton(
-            onPressed: () {
-              navigator?.pop();
-            },
-            icon: Icon(Icons.arrow_back_ios,
-                color: Theme.of(context).primaryColor)),
-        elevation: 2,
-        // ignore: deprecated_member_use
-        backgroundColor: Colors.white,
-        centerTitle: true,
-        title: Text(
-          "انهاء الطلب",
-          style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-              color: Theme.of(context).primaryColor),
-        ));
+      leading: IconButton(
+        onPressed: () => navigator?.pop(),
+        icon: Icon(Icons.arrow_back_ios, color: primary),
+      ),
+      elevation: 2,
+      backgroundColor: Colors.white,
+      centerTitle: true,
+      toolbarHeight: 64,
+      title: Obx(() {
+        final addr = _controller.selectedDeliveryAddress;
+        final label = addr?.name.trim().isNotEmpty == true
+            ? addr!.name
+            : 'اختر موقع التوصيل';
+        return InkWell(
+          onTap: () => _controller.changeDeliveryAddress(),
+          borderRadius: BorderRadius.circular(10),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'انهاء الطلب',
+                  style: GoogleFonts.cairo(
+                    fontSize: 13,
+                    color: Colors.grey[600],
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.keyboard_arrow_down, color: primary, size: 22),
+                    const SizedBox(width: 2),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.cairo(
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                          color: primary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(Icons.location_on, color: primary, size: 20),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      }),
+    );
   }
 }

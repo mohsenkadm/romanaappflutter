@@ -5,12 +5,10 @@ import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:get_time_ago/get_time_ago.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:onesignal_flutter/onesignal_flutter.dart';
-import 'package:romanaappflutter/Constant/PushNotificationHandler.dart';
-import 'package:romanaappflutter/Constant/dependencyinjection.dart';
-import 'package:romanaappflutter/Constant/determine_position_location.dart';
-import 'package:romanaappflutter/Constant/location_storage.dart';
+import 'package:romanaappflutter/Constant/firebase_push_service.dart';
 import 'package:romanaappflutter/Constant/session_storage.dart';
+import 'package:romanaappflutter/Constant/dependencyinjection.dart';
+import 'package:romanaappflutter/Constant/location_storage.dart';
 import 'package:romanaappflutter/core/locale/app_translations.dart';
 import 'package:romanaappflutter/core/locale/locale_service.dart';
 import 'package:romanaappflutter/views/CoverageGate.dart';
@@ -27,16 +25,12 @@ void main() async {
 
   GetTimeAgo.setDefaultLocale(localeService.code.value == 'en' ? 'en' : 'ar');
 
-  OneSignal.Debug.setLogLevel(OSLogLevel.verbose);
-  OneSignal.initialize("c8dfb903-9803-44d7-b6d5-b7660fa2e527");
-  OneSignal.Notifications.requestPermission(true);
-  PushNotificationHandler.register();
+  await FirebasePushService.init();
 
   final box = GetStorage();
   initScreen = box.read("initScreen");
-  final uid = box.read('UserId') ?? box.read('userId');
-  if (uid != null && uid.toString() != '0') {
-    await OneSignal.login(uid.toString());
+  if (SessionStorage.isLoggedIn(box)) {
+    await FirebasePushService.syncCurrentUser();
   }
   dependencyinjection.onInit();
   runApp(const _MyApp());
@@ -68,7 +62,6 @@ class _MyApp extends StatelessWidget {
       statusBarColor: Colors.transparent,
       statusBarIconBrightness: Brightness.dark,
     ));
-    Get.put(determinePositionLocation(), permanent: true);
     final localeService = LocaleService.to;
 
     return GetMaterialApp(

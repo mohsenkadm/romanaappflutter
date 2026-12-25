@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:romanaappflutter/Constant/ErrorMessage.dart';
 import 'package:romanaappflutter/Model/RestaurantModel.dart';
 import 'package:romanaappflutter/views/RestaourantProfile.dart';
 import 'package:shimmer/shimmer.dart';
@@ -14,11 +13,7 @@ import 'package:shimmer/shimmer.dart';
 // Shared helpers
 // ─────────────────────────────────────────────────────────────────────────────
 
-void _openRestaurant(RestaurantModel items, bool closed) {
-  if (closed) {
-    ErrorMessage.SnackMessage('res.closed_snack'.tr, Colors.red[400]!);
-    return;
-  }
+void _openRestaurant(RestaurantModel items) {
   Get.to(() => const RestaourantProfile(),
       arguments: [items.restaurantId.toString()],
       duration: const Duration(milliseconds: 450),
@@ -101,7 +96,7 @@ class FillResData extends StatelessWidget {
     final primary = Theme.of(context).primaryColor;
 
     return GestureDetector(
-      onTap: () => _openRestaurant(items, closed),
+      onTap: () => _openRestaurant(items),
       child: Container(
         margin: const EdgeInsets.all(5),
         decoration: BoxDecoration(
@@ -380,7 +375,7 @@ class FillResDataForTop extends StatelessWidget {
     const double logoOverlap = logoSize / 2; // 26px
 
     return GestureDetector(
-      onTap: () => _openRestaurant(items, closed),
+      onTap: () => _openRestaurant(items),
       child: Container(
         width: 298,
         margin: const EdgeInsets.fromLTRB(10, 6, 4, 14),

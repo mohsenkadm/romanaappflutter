@@ -4,8 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
-import 'package:onesignal_flutter/onesignal_flutter.dart';
 import 'package:romanaappflutter/Constant/ErrorMessage.dart';
+import 'package:romanaappflutter/Constant/closed_restaurant_guard.dart';
 import 'package:romanaappflutter/Constant/ListItemCard.dart';
 import 'package:romanaappflutter/Controller/AppBadgeController.dart';
 import 'package:romanaappflutter/Constant/determine_position_location.dart';
@@ -23,9 +23,16 @@ import 'package:romanaappflutter/core/api/api_client.dart';
 import 'package:romanaappflutter/core/pricing/pricing_service.dart';
 import 'package:romanaappflutter/linkapi.dart';
 import 'package:http/http.dart' as http;
+import 'package:latlong2/latlong.dart';
+import 'package:romanaappflutter/Constant/delivery_address_storage.dart';
+import 'package:romanaappflutter/Constant/delivery_geo_config.dart';
 import 'package:romanaappflutter/Constant/location_storage.dart';
+import 'package:romanaappflutter/Controller/DeliveryAddressController.dart';
+import 'package:romanaappflutter/Model/DeliveryAddressModel.dart';
+import 'package:romanaappflutter/Service/osrm_routing_service.dart';
 import 'package:romanaappflutter/views/CoverageGate.dart';
 import 'package:romanaappflutter/views/MainApp.dart';
+import 'package:romanaappflutter/views/SavedAddressesPage.dart';
 import 'package:romanaappflutter/views/login.dart';
 
 import 'package:romanaappflutter/Model/PromoCodeModel.dart';
@@ -38,9 +45,24 @@ class SendOrderController extends GetxController {
   RxBool islodedQuote = false.obs;
   RxBool isPricingReady = false.obs;
   RxBool quoteFailed = false.obs;
+  /// المطعم يوصل للعنوان وفق تحقق pricing/quote على الخادم.
+  RxBool restaurantServesAddress = true.obs;
+  RxString restaurantZoneError = ''.obs;
+  /// تنبيه معلوماتي فقط: العنوان بعيد عن GPS الجهاز.
+  RxBool showAddressMismatchWarning = false.obs;
+  RxDouble addressDeviceDistanceKm = 0.0.obs;
   RxDouble netAmount = 0.0.obs;
   RxDouble totalprice = 0.0.obs;
   RxDouble discountprice = 0.0.obs;
+  RxDouble serviceFee = 0.0.obs;
+  RxString discountDetails = ''.obs;
+  bool _useQuote = false;
+  double _quotedOriginal = 0;
+  double _quotedNet = 0;
+
+  /// صافي المنتجات + أجور الخدمة + التوصيل. الصافي لا يشمل الأجور.
+  double get amountDue => (netAmount.value + serviceFee.value + costDelivery.value)
+      .clamp(0, double.infinity);
   RxInt discount = 0.obs;
   RxInt costDelivery = 0.obs;
   final Rxn<QuoteResult> lastQuote = Rxn<QuoteResult>();
@@ -59,6 +81,13 @@ class SendOrderController extends GetxController {
   final box = GetStorage();
   MyOrderController get _myOrderController => MyOrderController.instance;
 
+  DeliveryAddressController get deliveryAddresses {
+    if (Get.isRegistered<DeliveryAddressController>()) {
+      return Get.find<DeliveryAddressController>();
+    }
+    return Get.put(DeliveryAddressController());
+  }
+
   final determinePositionLocation locationService =
       Get.isRegistered<determinePositionLocation>()
           ? Get.find<determinePositionLocation>()
@@ -68,11 +97,147 @@ class SendOrderController extends GetxController {
   Future<void> onInit() async {
     super.onInit();
     userId.value = box.read('UserId') ?? 0;
-    // Show cart subtotal immediately while location + delivery quote load.
+    // Show cart subtotal immediately while default address + quote load.
     SumPrice();
+    fetchServiceFee();
+  }
+
+  /// يُستدعى عند فتح شاشة إنهاء الطلب لاعتماد العنوان الافتراضي وحساب التوصيل.
+  Future<void> prepareCheckout() async {
+    userId.value = box.read('UserId') ?? 0;
+    await ensureDefaultDeliveryAddressSelected();
+    await Future.wait([
+      fetchPricingQuote(),
+      fetchServiceFee(),
+      refreshDeviceAddressDistance(),
+    ]);
+    await refreshQuoteCart(showErrors: false);
+    update();
+  }
+
+  /// تنبيه فقط — لا يمنع الطلب ولا يغيّر العنوان المختار.
+  Future<void> refreshDeviceAddressDistance() async {
+    showAddressMismatchWarning.value = false;
+    addressDeviceDistanceKm.value = 0;
+    final addr = selectedDeliveryAddress;
+    if (addr == null) return;
+    if (!LocationGuard.isValid(addr.latitude, addr.longitude)) return;
+
+    final device = await LocationGuard.ensureCoordinates(
+      showSnackbar: false,
+      allowSavedFallback: false,
+      preferSaved: false,
+    );
+    if (device == null) return;
+    if (!LocationGuard.isValid(device.lat, device.lng)) return;
+
+    final km = OsrmRoutingService.distanceKm(
+      LatLng(device.lat, device.lng),
+      LatLng(addr.latitude, addr.longitude),
+    );
+    addressDeviceDistanceKm.value = km;
+    showAddressMismatchWarning.value =
+        km > DeliveryGeoConfig.addressDeviceMismatchWarnKm;
+  }
+
+  /// يختار عنوان التوصيل الافتراضي ويعتمد إحداثياته للطلب الحالي.
+  Future<void> ensureDefaultDeliveryAddressSelected() async {
+    deliveryAddresses.reload();
+    final items = deliveryAddresses.addresses.toList();
+    if (items.isEmpty) {
+      locationService.hydrateFromStorage();
+      return;
+    }
+
+    DeliveryAddressModel? preferred;
+    for (final a in items) {
+      if (a.isDefault) {
+        preferred = a;
+        break;
+      }
+    }
+    preferred ??= items.first;
+
+    await DeliveryAddressStorage.setSelectedId(
+      preferred.id,
+      userId: preferred.userId,
+    );
+    deliveryAddresses.selected.value = preferred;
+    locationService.apply(preferred.latitude, preferred.longitude);
+
+    if (LocationStorage.coverageVerified) {
+      await LocationStorage.save(
+        preferred.latitude,
+        preferred.longitude,
+        zoneId: LocationStorage.zoneId,
+        zoneName: LocationStorage.zoneName,
+      );
+    } else {
+      await LocationStorage.saveCoordinatesOnly(
+        preferred.latitude,
+        preferred.longitude,
+      );
+    }
+  }
+
+  DeliveryAddressModel? get selectedDeliveryAddress =>
+      deliveryAddresses.selected.value;
+
+  bool get hasDeliveryAddress => selectedDeliveryAddress != null;
+
+  /// كل منتجات السلة يجب أن تكون كميتها أكبر من صفر.
+  bool get cartQuantitiesValid =>
+      ListItemCard.itemscard.isNotEmpty &&
+      ListItemCard.itemscard.every((item) => item.count > 0);
+
+  bool _ensureCartQuantitiesValid() {
+    if (cartQuantitiesValid) return true;
+    ErrorMessage.SnackMessage(
+      'يجب أن تكون كمية كل منتج أكبر من صفر لإتمام الطلب',
+      Colors.red[400]!,
+    );
+    return false;
+  }
+
+  Future<void> changeDeliveryAddress() async {
+    final result = await Get.to<dynamic>(
+      () => const SavedAddressesPage(selectMode: true),
+      duration: const Duration(milliseconds: 400),
+      transition: Transition.rightToLeftWithFade,
+    );
+    // انتظر انتهاء بناء مسار الرجوع قبل تحديث Obx في الـ AppBar
+    await Future<void>.delayed(Duration.zero);
+    if (result is DeliveryAddressModel) {
+      await deliveryAddresses.selectAddress(result);
+    } else {
+      deliveryAddresses.reload();
+    }
     locationService.hydrateFromStorage();
-    await locationService.getCurrentLocation();
-    await fetchPricingQuote();
+    await Future.wait([
+      fetchPricingQuote(),
+      refreshDeviceAddressDistance(),
+    ]);
+    update();
+  }
+
+  Future<void> addDeliveryAddressFromCheckout() async {
+    final result = await Get.to<dynamic>(
+      () => const CoverageGate(mode: CoverageGateMode.pickAddress),
+      duration: const Duration(milliseconds: 400),
+      transition: Transition.rightToLeftWithFade,
+    );
+    await Future<void>.delayed(Duration.zero);
+    if (result is DeliveryAddressModel) {
+      await deliveryAddresses.selectAddress(result, verifyCoverage: false);
+    } else {
+      deliveryAddresses.reload();
+    }
+    locationService.hydrateFromStorage();
+    await Future.wait([
+      fetchPricingQuote(),
+      refreshDeviceAddressDistance(),
+    ]);
+    update();
   }
 
   /// Report0002: restaurant minimum or default 3000 IQD.
@@ -102,12 +267,15 @@ class SendOrderController extends GetxController {
       !islodedbtnsend.value &&
       !islodedQuote.value &&
       !quoteFailed.value &&
+      restaurantServesAddress.value &&
       isPricingReady.value &&
       ListItemCard.itemscard.isNotEmpty &&
+      cartQuantitiesValid &&
       totalprice.value > 0 &&
       meetsMinOrder &&
       LocationStorage.coverageVerified &&
-      _hasDropoffPin;
+      _hasDropoffPin &&
+      hasDeliveryAddress;
 
   @override
   void onClose() {
@@ -127,13 +295,14 @@ class SendOrderController extends GetxController {
 
   void _promptChooseLocation() {
     if (Get.context == null) return;
+    final needsAddress = !hasDeliveryAddress;
     AwesomeDialog(
       buttonsBorderRadius: const BorderRadius.all(Radius.circular(5)),
       context: Get.context!,
       dialogType: DialogType.warning,
       headerAnimationLoop: true,
       animType: AnimType.bottomSlide,
-      title: 'تحديد الموقع',
+      title: needsAddress ? 'عنوان التوصيل' : 'تحديد الموقع',
       reverseBtnOrder: true,
       showCloseIcon: true,
       btnOkText: 'نعم',
@@ -141,12 +310,18 @@ class SendOrderController extends GetxController {
       btnOkIcon: Icons.check_circle,
       btnCancelIcon: Icons.cancel,
       btnOkOnPress: () async {
-        await Get.to(() => const CoverageGate());
-        locationService.hydrateFromStorage();
-        await locationService.getCurrentLocation();
-        await fetchPricingQuote();
+        if (needsAddress) {
+          await addDeliveryAddressFromCheckout();
+        } else {
+          await Get.to(() => const CoverageGate());
+          locationService.hydrateFromStorage();
+          await locationService.getCurrentLocation();
+          await fetchPricingQuote();
+        }
       },
-      desc: 'يجب تحديد موقعك والتحقق من التغطية',
+      desc: needsAddress
+          ? 'لا يوجد عنوان توصيل محفوظ — أضف عنواناً قبل إرسال الطلب'
+          : 'يجب تحديد موقعك والتحقق من التغطية',
     ).show();
   }
 
@@ -276,6 +451,22 @@ class SendOrderController extends GetxController {
         promoError.value = 'الرجاء ادخال كود الخصم';
         return;
       }
+
+      final quoted = await refreshQuoteCart(showErrors: true);
+      if (quoted == true) {
+        await SumPrice();
+        ErrorMessage.SnackMessage('تم تطبيق كود الخصم', Colors.green[400]!);
+        return;
+      }
+      if (quoted == false) {
+        _useQuote = false;
+        await SumPrice();
+        if (promoError.value.isNotEmpty) {
+          ErrorMessage.SnackMessage(promoError.value, Colors.red[400]!);
+        }
+        return;
+      }
+      _useQuote = false;
 
       final resId = RestaurantIdResolver.fromCartOrProfile();
       final query = <String, String>{
@@ -474,10 +665,12 @@ class SendOrderController extends GetxController {
     }
   }
 
-  /// Delivery fee from POST pricing/quote (pickup → dropoff, distance-based).
+  /// Delivery fee from POST pricing/quote — يتحقق أيضاً من مناطق خدمة المطعم.
   Future<void> fetchPricingQuote() async {
     if (ListItemCard.itemscard.isEmpty) {
       isPricingReady.value = true;
+      restaurantServesAddress.value = true;
+      restaurantZoneError.value = '';
       _applyDeliveryFee(0);
       return;
     }
@@ -485,15 +678,23 @@ class SendOrderController extends GetxController {
     islodedQuote.value = true;
     isPricingReady.value = false;
     quoteFailed.value = false;
+    restaurantServesAddress.value = false;
+    restaurantZoneError.value = '';
     try {
       if (!LocationStorage.coverageVerified) {
+        quoteFailed.value = true;
+        restaurantZoneError.value = 'checkout.zone_check_failed'.tr;
         _promptChooseLocation();
         _applyDeliveryFee(0);
         return;
       }
 
       locationService.hydrateFromStorage();
-      if (!LocationGuard.isValid(
+      final selected = selectedDeliveryAddress;
+      if (selected != null &&
+          LocationGuard.isValid(selected.latitude, selected.longitude)) {
+        locationService.apply(selected.latitude, selected.longitude);
+      } else if (!LocationGuard.isValid(
         locationService.latitude.value,
         locationService.longitude.value,
       )) {
@@ -508,13 +709,32 @@ class SendOrderController extends GetxController {
       }
 
       final cityId = _cityIdForApi();
+      final dropLat = locationService.latitude.value;
+      final dropLng = locationService.longitude.value;
 
-      if (!LocationGuard.isValid(
-        locationService.latitude.value,
-        locationService.longitude.value,
-      )) {
+      if (!LocationGuard.isValid(dropLat, dropLng)) {
         quoteFailed.value = true;
+        restaurantZoneError.value = 'checkout.zone_check_failed'.tr;
         _promptChooseLocation();
+        _applyDeliveryFee(0);
+        return;
+      }
+
+      final api = ApiClient(token: box.read('token')?.toString());
+
+      // تحقق تغطية عامة أولاً (نظام ZONES الحالي)
+      try {
+        final coverage = await checkCoverage(api, lat: dropLat, lng: dropLng);
+        if (!coverage.covered) {
+          quoteFailed.value = true;
+          restaurantServesAddress.value = false;
+          restaurantZoneError.value = 'checkout.restaurant_out_of_zone'.tr;
+          _applyDeliveryFee(0);
+          return;
+        }
+      } catch (_) {
+        quoteFailed.value = true;
+        restaurantZoneError.value = 'checkout.zone_check_failed'.tr;
         _applyDeliveryFee(0);
         return;
       }
@@ -522,6 +742,7 @@ class SendOrderController extends GetxController {
       final pickup = await _resolvePickupCoordinates();
       if (pickup == null) {
         quoteFailed.value = true;
+        restaurantZoneError.value = 'checkout.zone_check_failed'.tr;
         ErrorMessage.SnackMessage(
           'تعذر تحديد موقع المطعم',
           Colors.red[400]!,
@@ -533,11 +754,12 @@ class SendOrderController extends GetxController {
       final restaurantId = RestaurantIdResolver.fromCartOrProfile();
       if (restaurantId <= 0) {
         quoteFailed.value = true;
+        restaurantZoneError.value = 'checkout.zone_check_failed'.tr;
         _applyDeliveryFee(0);
         return;
       }
 
-      final api = ApiClient(token: box.read('token')?.toString());
+      // تحقق منطقة المطعم عبر pricing/quote على الخادم (لا نتجاوزه بـ city fee)
       try {
         final quote = await fetchDeliveryQuote(
           api,
@@ -545,31 +767,27 @@ class SendOrderController extends GetxController {
           cityId: cityId,
           pickupLat: pickup.lat,
           pickupLng: pickup.lng,
-          dropoffLat: locationService.latitude.value,
-          dropoffLng: locationService.longitude.value,
+          dropoffLat: dropLat,
+          dropoffLng: dropLng,
         );
         lastQuote.value = quote;
+        restaurantServesAddress.value = true;
+        restaurantZoneError.value = '';
+        quoteFailed.value = false;
         _applyDeliveryFee(quote.total.round());
         return;
       } on Exception catch (e) {
         debugPrint('pricing/quote failed: $e');
+        quoteFailed.value = true;
+        restaurantServesAddress.value = false;
+        restaurantZoneError.value = 'checkout.restaurant_out_of_zone'.tr;
+        _applyDeliveryFee(0);
+        return;
       }
-
-      await _applyDeliveryFeeFallback(restaurantId, cityId);
-      if (!quoteFailed.value) return;
-
-      quoteFailed.value = true;
-      ErrorMessage.SnackMessage(
-        'تعذر حساب كلفة التوصيل',
-        Colors.red[400]!,
-      );
-      _applyDeliveryFee(0);
     } catch (_) {
       quoteFailed.value = true;
-      ErrorMessage.SnackMessage(
-        'تعذر حساب كلفة التوصيل',
-        Colors.red[400]!,
-      );
+      restaurantServesAddress.value = false;
+      restaurantZoneError.value = 'checkout.zone_check_failed'.tr;
       _applyDeliveryFee(0);
     } finally {
       islodedQuote.value = false;
@@ -580,10 +798,25 @@ class SendOrderController extends GetxController {
 
   Future<void> sendorder() async {
     if (islodedbtnsend.value) return;
+    // إلزامي: التحقق من الكميات قبل أي استدعاء API
+    if (!_ensureCartQuantitiesValid()) return;
     if (!meetsMinOrder) {
       ErrorMessage.SnackMessage(
         'الحد الأدنى للطلب ${OrderStatusHelper.formatIqd(minOrderAmount)}',
         Colors.orange[400]!,
+      );
+      return;
+    }
+    if (!hasDeliveryAddress) {
+      _promptChooseLocation();
+      return;
+    }
+    if (!restaurantServesAddress.value || quoteFailed.value) {
+      ErrorMessage.SnackMessage(
+        restaurantZoneError.value.isNotEmpty
+            ? restaurantZoneError.value
+            : 'checkout.restaurant_out_of_zone'.tr,
+        Colors.red[400]!,
       );
       return;
     }
@@ -612,8 +845,15 @@ class SendOrderController extends GetxController {
       ErrorMessage.SnackMessage('السلة فارغة', Colors.red[400]!);
       return;
     }
+    // إعادة التحقق مباشرة قبل الإرسال (لا تعتمد على الواجهة فقط)
+    if (!_ensureCartQuantitiesValid()) return;
     islodedbtnsend.value = true;
     try {
+      // تحقق ثالث داخل مسار الإرسال نفسه
+      if (!_ensureCartQuantitiesValid()) {
+        islodedbtnsend.value = false;
+        return;
+      }
       final restaurantId = RestaurantIdResolver.fromCartOrProfile();
       if (restaurantId <= 0) {
         ErrorMessage.SnackMessage(
@@ -624,19 +864,52 @@ class SendOrderController extends GetxController {
       }
       RestaurantIdResolver.patchCartRestaurantIds(restaurantId);
 
+      if (await ClosedRestaurantGuard.blockIfServerClosed(
+        restaurantId,
+        force: true,
+      )) {
+        islodedbtnsend.value = false;
+        return;
+      }
+
       if (!LocationStorage.coverageVerified) {
         _promptChooseLocation();
         islodedbtnsend.value = false;
         return;
       }
 
-      locationService.hydrateFromStorage();
+      // إعادة تحقق منطقة المطعم على الخادم قبل إنشاء الطلب
+      await fetchPricingQuote();
+      if (!restaurantServesAddress.value || quoteFailed.value) {
+        ErrorMessage.SnackMessage(
+          restaurantZoneError.value.isNotEmpty
+              ? restaurantZoneError.value
+              : 'checkout.restaurant_out_of_zone'.tr,
+          Colors.red[400]!,
+        );
+        islodedbtnsend.value = false;
+        return;
+      }
+
+      final delivery = selectedDeliveryAddress;
+      if (delivery != null) {
+        locationService.apply(delivery.latitude, delivery.longitude);
+        await LocationStorage.save(
+          delivery.latitude,
+          delivery.longitude,
+          zoneId: LocationStorage.zoneId,
+          zoneName: LocationStorage.zoneName,
+        );
+      } else {
+        locationService.hydrateFromStorage();
+      }
       final coords = await LocationGuard.ensureCoordinates(
         showSnackbar: false,
         allowSavedFallback: true,
         preferSaved: true,
       );
-      if (coords != null) {
+      // لا تستبدل عنوان التوصيل المختار بإحداثيات GPS الحالية
+      if (delivery == null && coords != null) {
         locationService.apply(coords.lat, coords.lng);
       }
       if (!LocationGuard.isValid(
@@ -667,12 +940,19 @@ class SendOrderController extends GetxController {
 
       var latitude = locationService.latitude.value;
       var longitude = locationService.longitude.value;
+      final addressText = delivery == null
+          ? (box.read('Address')?.toString() ?? '')
+          : (delivery.details.trim().isNotEmpty
+              ? '${delivery.name}: ${delivery.details}'
+              : delivery.name);
+      final pointText = delivery?.name ??
+          (box.read('FunctionPoint')?.toString() ?? '');
       UsersModel userinfo = UsersModel(
           userId: userId.value,
-          Address:'', //addressController.text,
+          Address: addressText,
           Phone: '', //phoneController.text,
           Name: '', //nameController.text,
-          FunctionPoint:'',// pointController.text,
+          FunctionPoint: pointText,
           Lat: latitude.toString(),
           Long: longitude.toString(),
           CityId:cityvalue.value);
@@ -687,6 +967,7 @@ class SendOrderController extends GetxController {
           costDelivery: costDelivery.value.toDouble(),
           totalDiscount: discountprice.value,
           netAmount: netAmount.value,
+          serviceFee: serviceFee.value,
           orderDetails: ListItemCard.itemscard,
           usersModel: userinfo);
       var body = jsonEncode(ordersend.toJson());
@@ -743,16 +1024,120 @@ class SendOrderController extends GetxController {
     }
   }
 
+  Future<void> fetchServiceFee() async {
+    try {
+      final response = await http.get(
+        Uri.https(AppLink.apiUrl, AppLink.getServiceFee),
+        headers: ApiAuth.headers(),
+      );
+      if (response.statusCode != 200) {
+        serviceFee.value = 0;
+        return;
+      }
+      final body = json.decode(response.body);
+      final data = body is Map ? body['data'] : null;
+      final raw = data is Map
+          ? (data['serviceFee'] ?? data['ServiceFee'])
+          : null;
+      serviceFee.value = double.tryParse(raw?.toString() ?? '') ?? 0;
+    } catch (_) {
+      serviceFee.value = 0;
+    }
+  }
+
+  /// يحتسب الخصم من السيرفر. true = نجح، false = السيرفر رفض، null = تعذر الاتصال.
+  Future<bool?> refreshQuoteCart({required bool showErrors}) async {
+    final restaurantId = RestaurantIdResolver.fromCartOrProfile();
+    if (restaurantId <= 0 || ListItemCard.itemscard.isEmpty) return null;
+    final promo = promocodeController.text.trim();
+    final uid = int.tryParse(userId.value.toString()) ?? 0;
+    try {
+      final response = await http.post(
+        Uri.https(AppLink.apiUrl, AppLink.quoteCart),
+        headers: {
+          ...ApiAuth.headers(),
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({
+          'restaurantId': restaurantId,
+          'userId': uid,
+          'promoName': promo.isEmpty ? null : promo,
+          'lines': ListItemCard.itemscard
+              .map((item) => {
+                    'productsId': item.productsId,
+                    'unitPrice': item.unitPrice,
+                    'count': item.count,
+                  })
+              .toList(),
+        }),
+      );
+      if (response.statusCode != 200) return null;
+      final body = json.decode(response.body);
+      if (body is! Map) return null;
+      if (body['success'] == false) {
+        _useQuote = false;
+        if (showErrors || promo.isNotEmpty) {
+          promoApplied.value = false;
+          promoDiscountAmount.value = 0;
+          discountDetails.value = '';
+          promoError.value = body['msg']?.toString() ?? 'تعذر تطبيق كود الخصم';
+        }
+        return false;
+      }
+      final data = body['data'];
+      if (data is! Map) return null;
+      final original = double.tryParse(
+              '${data['originalSubtotal'] ?? data['OriginalSubtotal'] ?? ''}') ??
+          0;
+      final net = double.tryParse(
+              '${data['netAmount'] ?? data['NetAmount'] ?? ''}') ??
+          0;
+      final totalDiscount = double.tryParse(
+              '${data['totalDiscount'] ?? data['TotalDiscount'] ?? 0}') ??
+          0;
+      final details =
+          (data['discountDetails'] ?? data['DiscountDetails'])?.toString() ??
+              '';
+      final promoName =
+          (data['promoName'] ?? data['PromoName'])?.toString() ?? '';
+      _quotedOriginal = original;
+      _quotedNet = net;
+      _useQuote = true;
+      discountprice.value = totalDiscount;
+      promoDiscountAmount.value = totalDiscount;
+      discount.value = 0;
+      promoApplied.value = totalDiscount > 0 || promoName.isNotEmpty;
+      discountDetails.value = details;
+      promoError.value = '';
+      if (promoName.isNotEmpty && promo.isEmpty) {
+        promocodeController.text = promoName;
+      }
+      await SumPrice();
+      return true;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> SumPrice() async {
     try {
-      netAmount.value = 0;
-      totalprice.value = 0;
-      discountprice.value = 0;
-      if (ListItemCard.itemscard.isEmpty) return;
+      if (ListItemCard.itemscard.isEmpty) {
+        netAmount.value = 0;
+        totalprice.value = 0;
+        discountprice.value = 0;
+        _useQuote = false;
+        return;
+      }
 
       final subtotal = ListItemCard.itemscard
           .map((item) => item.unitPrice * item.count)
           .fold<double>(0, (sum, line) => sum + line);
+
+      if (_useQuote) {
+        totalprice.value = _quotedOriginal > 0 ? _quotedOriginal : subtotal;
+        netAmount.value = _quotedNet.clamp(0, double.infinity);
+        return;
+      }
 
       // Prefer the absolute discount returned by backend (which already
       // honors max-discount caps); else fall back to the percentage.
@@ -762,9 +1147,8 @@ class SendOrderController extends GetxController {
         discountprice.value = (subtotal * discount.value) / 100;
       }
 
-      final delivery = costDelivery.value;
       netAmount.value =
-          (subtotal - discountprice.value + delivery).clamp(0, double.infinity);
+          (subtotal - discountprice.value).clamp(0, double.infinity);
       totalprice.value = subtotal;
     } finally {
       update();

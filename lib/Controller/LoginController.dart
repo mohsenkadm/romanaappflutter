@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:get/get.dart';
-import 'package:onesignal_flutter/onesignal_flutter.dart';
 import 'package:romanaappflutter/Constant/ErrorMessage.dart';
 import 'package:romanaappflutter/Constant/session_storage.dart';
 import 'package:romanaappflutter/Controller/ProfileuserController.dart';
@@ -69,7 +68,6 @@ class LoginController extends GetxController {
           final usersModel = UsersModel.fromJson(data);
           await SessionStorage.persistUser(box, usersModel);
           await box.write('Password', passController.text);
-          OneSignal.login(usersModel.userId.toString());
           await _controller.applySession(usersModel);
           Get.offAll(const MainApp(),
               duration: const Duration(milliseconds: 500),

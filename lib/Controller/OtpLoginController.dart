@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:http/http.dart' as http;
-import 'package:onesignal_flutter/onesignal_flutter.dart';
 import 'package:romanaappflutter/Constant/ErrorMessage.dart';
 import 'package:romanaappflutter/Constant/location_storage.dart';
 import 'package:romanaappflutter/Constant/otp_policy.dart';
@@ -134,7 +133,6 @@ class OtpLoginController extends GetxController {
         return false;
       }
       await SessionStorage.persistUser(box, userModel);
-      OneSignal.login(userModel.userId.toString());
       if (Get.isRegistered<ProfileuserController>()) {
         await Get.find<ProfileuserController>().applySession(userModel);
       }

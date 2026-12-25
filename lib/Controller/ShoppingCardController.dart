@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:romanaappflutter/Constant/ListItemCard.dart';
+import 'package:romanaappflutter/Constant/closed_restaurant_guard.dart';
 import 'package:romanaappflutter/Controller/AppBadgeController.dart';
 import 'package:romanaappflutter/views/login.dart';  
 
@@ -139,7 +140,16 @@ class ShoppingCardController extends GetxController{
                 .show();
     }
     else {
-      
+      final line = ListItemCard.itemscard[index];
+      if (ClosedRestaurantGuard.blockAdd(restaurantId: line.restaurantId)) {
+        return;
+      }
+      if (await ClosedRestaurantGuard.blockIfServerClosed(
+        line.restaurantId,
+        force: true,
+      )) {
+        return;
+      }
     ListItemCard.itemscard[index].count += 1;
     ListItemCard.itemscard[index].total = ListItemCard.itemscard[index].count * ListItemCard.itemscard[index].unitPrice;
     _refreshBadge();

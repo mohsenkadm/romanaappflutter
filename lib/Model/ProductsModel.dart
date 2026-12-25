@@ -16,6 +16,7 @@ class ProductsModel {
   final bool? isAvailable;
   final int? preparationTimeMinutes;
   final int? totalOrdered;
+  final bool? restaurantClosed;
    final List<ImagesModel>? Images;
 
   ProductsModel({
@@ -25,7 +26,7 @@ class ProductsModel {
        this.SubCategoriesName, this.RestaurantName,this.Logo,
       this.productsImageFirst,  this.background ,this.IsFree,
       this.isAvailable, this.preparationTimeMinutes, this.totalOrdered,
-      this.Images
+      this.restaurantClosed, this.Images
   });
 
   bool get availableForOrder => isAvailable ?? IsFree ?? true;
@@ -51,6 +52,8 @@ class ProductsModel {
            isAvailable: json['isAvailable'] as bool?,
            preparationTimeMinutes: json['preparationTimeMinutes'] as int?,
            totalOrdered: json['totalOrdered'] as int?,
+           restaurantClosed: json['isClosed'] == true ||
+               json['restaurantIsClosed'] == true,
            Images:images);
   }
 

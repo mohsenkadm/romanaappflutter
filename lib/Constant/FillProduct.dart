@@ -6,6 +6,8 @@ import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:romanaappflutter/Constant/ErrorMessage.dart';
+import 'package:romanaappflutter/Constant/closed_restaurant_guard.dart';
+import 'package:romanaappflutter/Constant/discount_catalog.dart';
 import 'package:romanaappflutter/Constant/ListItemCard.dart';
 import 'package:romanaappflutter/Model/OrderDetailModel.dart';
 import 'package:romanaappflutter/Model/ProductsModel.dart';
@@ -50,7 +52,23 @@ class _FillProductState extends State<FillProduct> {
     });
   }
 
-  void _increment() {
+  bool get _orderBlocked => ClosedRestaurantGuard.isBlocked(
+        restaurantId: widget.items.RestaurantId,
+        productFlag: widget.items.restaurantClosed,
+      );
+
+  Future<void> _increment() async {
+    if (ClosedRestaurantGuard.blockAdd(
+      restaurantId: widget.items.RestaurantId,
+      productFlag: widget.items.restaurantClosed,
+    )) {
+      return;
+    }
+    if (await ClosedRestaurantGuard.blockIfServerClosed(
+      widget.items.RestaurantId,
+    )) {
+      return;
+    }
     final available = widget.items.availableForOrder;
     if (!available) {
       ErrorMessage.SnackMessage('common.unavailable'.tr, Colors.orange[700]!);
@@ -245,7 +263,7 @@ class _FillProductState extends State<FillProduct> {
               ),
               const SizedBox(height: 6),
               _cartControl(
-                available: available,
+                available: available && !_orderBlocked,
                 primary: primary,
                 count: count,
                 compact: true,
@@ -343,7 +361,7 @@ class _FillProductState extends State<FillProduct> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(8, 0, 8, 10),
                 child: _cartControl(
-                  available: available,
+                  available: available && !_orderBlocked,
                   primary: primary,
                   count: count,
                   compact: false,
@@ -389,14 +407,43 @@ class _FillProductState extends State<FillProduct> {
             ),
           ],
         ),
-        child: Text(
-          OrderStatusHelper.formatIqd(widget.items.ProductsPrice ?? 0),
-          style: GoogleFonts.cairo(
-            color: Colors.white,
-            fontSize: 11,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
+        child: Obx(() {
+          final offer = DiscountCatalog.offers[widget.items.ProductsId ?? 0];
+          final shown = offer?.finalPrice ?? widget.items.ProductsPrice ?? 0;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (offer != null)
+                Text(
+                  OrderStatusHelper.formatIqd(offer.originalPrice),
+                  style: GoogleFonts.cairo(
+                    color: Colors.white70,
+                    fontSize: 10,
+                    decoration: TextDecoration.lineThrough,
+                    decorationColor: Colors.white70,
+                  ),
+                ),
+              Text(
+                OrderStatusHelper.formatIqd(shown),
+                style: GoogleFonts.cairo(
+                  color: Colors.white,
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              if (offer != null)
+                Text(
+                  offer.badge,
+                  style: GoogleFonts.cairo(
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+            ],
+          );
+        }),
       ),
     );
   }

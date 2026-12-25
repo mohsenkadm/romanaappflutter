@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:get/get.dart';
-import 'package:onesignal_flutter/onesignal_flutter.dart';
+import 'package:romanaappflutter/Constant/firebase_push_service.dart';
 import 'package:romanaappflutter/Constant/ErrorMessage.dart';
 import 'package:romanaappflutter/Constant/determine_position_location.dart';
 import 'package:romanaappflutter/Constant/otp_policy.dart';
@@ -92,7 +92,7 @@ class RegisteruserController extends GetxController {
             await box.write('Password', passController.text);
             await box.write('Phone', userModel.Phone);
           }
-          OneSignal.login(userModel.userId.toString());
+          await FirebasePushService.syncCurrentUser();
 
           if (userId > 0) {
             Get.offAll(const MainApp(),

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>API_KEY</key>
+	<string>AIzaSyAMk_pUQ9pQg4b60vqz-HQub8V7PAln5F8</string>
+	<key>GCM_SENDER_ID</key>
+	<string>535025126029</string>
+	<key>PLIST_VERSION</key>
+	<string>1</string>
+	<key>BUNDLE_ID</key>
+	<string>com.example.romanaappflutter</string>
+	<key>PROJECT_ID</key>
+	<string>rummana-a6ac9</string>
+	<key>STORAGE_BUCKET</key>
+	<string>rummana-a6ac9.firebasestorage.app</string>
+	<key>IS_ADS_ENABLED</key>
+	<false></false>
+	<key>IS_ANALYTICS_ENABLED</key>
+	<false></false>
+	<key>IS_APPINVITE_ENABLED</key>
+	<true></true>
+	<key>IS_GCM_ENABLED</key>
+	<true></true>
+	<key>IS_SIGNIN_ENABLED</key>
+	<true></true>
+	<key>GOOGLE_APP_ID</key>
+	<string>1:535025126029:ios:5938918f22b5da59b8f0c4</string>
+</dict>
+</plist>

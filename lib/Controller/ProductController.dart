@@ -6,6 +6,7 @@ import 'package:get_storage/get_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:get/get.dart';
 import 'package:romanaappflutter/Constant/ErrorMessage.dart';
+import 'package:romanaappflutter/Constant/closed_restaurant_guard.dart';
 import 'package:romanaappflutter/Constant/ListItemCard.dart';
 import 'package:romanaappflutter/Controller/AppBadgeController.dart';
 import 'package:romanaappflutter/Constant/restaurant_id_resolver.dart';
@@ -133,6 +134,12 @@ class ProductController extends GetxController {
 
   /// Returns true if validation passed and item was added/updated.
   bool AddToListCard(ProductsModel data) {
+    if (ClosedRestaurantGuard.blockAdd(
+      restaurantId: data.RestaurantId,
+      productFlag: data.restaurantClosed,
+    )) {
+      return false;
+    }
     var userId = box.read('UserId') ?? 0;
     if (userId == 0) {
       AwesomeDialog(
@@ -207,11 +214,20 @@ class ProductController extends GetxController {
           ? null
           : selectedIngredients.map((i) => i.ingredientName).join(',');
 
-      // Effective price = base price + size price
-      final double basePrice = double.parse(data.ProductsPrice!.toString());
-      final double effectivePrice = basePrice + (selectedSize.value?.sizePrice ?? 0.0);
+      if (sizes.isNotEmpty && selectedSize.value == null) {
+        ErrorMessage.SnackMessage('اختر الحجم أولاً', Colors.orange[400]!);
+        return false;
+      }
 
-      bool checkprod = ListItemCard.itemscard.any((element) => element.productsId == id);
+      // SizePrice هو سعر الوحدة النهائي، ولا يُجمع مع سعر المنتج.
+      final double basePrice = double.parse(data.ProductsPrice!.toString());
+      final selected = selectedSize.value;
+      final double effectivePrice =
+          selected != null ? selected.sizePrice : basePrice;
+
+      bool checkprod = ListItemCard.itemscard.any((element) =>
+          element.productsId == id &&
+          element.selectedSizeId == selected?.productSizeId);
       if (!checkprod) {
         ListItemCard.itemscard.add(OrderDetailModel(
             orderDetailId: 0,
@@ -235,8 +251,9 @@ class ProductController extends GetxController {
           Get.find<AppBadgeController>().refreshCart();
         }
       } else {
-        var indexitem = ListItemCard.itemscard
-            .indexWhere((element) => element.productsId == id);
+        var indexitem = ListItemCard.itemscard.indexWhere((element) =>
+            element.productsId == id &&
+            element.selectedSizeId == selected?.productSizeId);
         if (indexitem != -1) {
           ListItemCard.itemscard[indexitem].count = count.value;
           ListItemCard.itemscard[indexitem].notes2 = noteController.text;

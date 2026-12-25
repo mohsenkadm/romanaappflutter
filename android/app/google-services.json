@@ -1,0 +1,67 @@
+{
+  "project_info": {
+    "project_number": "535025126029",
+    "project_id": "rummana-a6ac9",
+    "storage_bucket": "rummana-a6ac9.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:535025126029:android:92e1059676eb9a26b8f0c4",
+        "android_client_info": {
+          "package_name": "com.alaman.manasaapp2"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyARr5JYBM_jipgUQJ-6t4Foq1BBk1s__vY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:535025126029:android:410171fa430c10f9b8f0c4",
+        "android_client_info": {
+          "package_name": "com.alaman.romanaappflutter"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyARr5JYBM_jipgUQJ-6t4Foq1BBk1s__vY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:535025126029:android:432ff8a71fde1ff1b8f0c4",
+        "android_client_info": {
+          "package_name": "com.romanashop"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyARr5JYBM_jipgUQJ-6t4Foq1BBk1s__vY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

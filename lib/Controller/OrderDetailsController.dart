@@ -13,15 +13,20 @@ import 'package:romanaappflutter/linkapi.dart';
 import 'package:romanaappflutter/Model/DriverModel.dart';
 import 'package:romanaappflutter/Model/OrderDetailModel.dart';
 import 'package:romanaappflutter/Model/OrdersModel.dart';
+import 'package:romanaappflutter/views/widgets/order_restaurant_section.dart';
 
 class OrderDetailsController extends GetxController {
   RxDouble netAmount = 0.0.obs;
   RxDouble totalprice = 0.0.obs;
   RxDouble discountprice = 0.0.obs;
   RxDouble costDelivery = 0.0.obs;
+  RxDouble serviceFee = 0.0.obs;
+  RxString discountDetails = ''.obs;
+  RxString promoCode = ''.obs;
   var itemscurrent = <OrderDetailModel>[].obs;
   Rx<OrdersModel?> order = Rx<OrdersModel?>(null);
   Rx<DriverModel?> driver = Rx<DriverModel?>(null);
+  final restaurantInfo = Rxn<OrderRestaurantInfo>();
   RxInt statusCode = (-1).obs;
   String OrderId = '0';
   RxBool isloded = true.obs;
@@ -66,6 +71,9 @@ class OrderDetailsController extends GetxController {
       );
       if (response.statusCode == 200) {
         final result = json.decode(response.body);
+        restaurantInfo.value = OrderRestaurantInfo.tryParse(
+          result is Map ? result['data'] : null,
+        );
         final parsed = OrderFullDetailsParser.parse(result['data']);
         if (parsed != null) {
           if (parsed.order != null) order.value = parsed.order;
@@ -135,6 +143,9 @@ class OrderDetailsController extends GetxController {
       IsSaleManApprove: f('isSaleManApprove', 'IsSaleManApprove') as bool?,
       IsSaleManCancel:  f('isSaleManCancel', 'IsSaleManCancel') as bool?,
       notes:         f('notes', 'Notes') as String?,
+      promoCode:     f('promoCode', 'PromoCode')?.toString(),
+      serviceFee:    double.tryParse(f('serviceFee', 'ServiceFee')?.toString() ?? '') ?? 0,
+      discountDetails: f('discountDetails', 'DiscountDetails')?.toString(),
       Reason:        f('reason', 'Reason')?.toString(),
       isPreparing: f('isPreparing', 'IsPreparing') as bool?,
       isDriverEnRouteToPickup:
@@ -193,6 +204,8 @@ class OrderDetailsController extends GetxController {
         selectedSizeName:    f('selectedSizeName', 'SelectedSizeName') as String?,
         selectedSizePrice:   dd('selectedSizePrice', 'SelectedSizePrice'),
         selectedIngredients: f('selectedIngredients', 'SelectedIngredients') as String?,
+        originalPrice:       dd('originalPrice', 'OriginalPrice'),
+        lineDiscount:        dd('lineDiscount', 'LineDiscount') ?? 0,
       );
     } catch (_) {
       return null;
@@ -204,6 +217,9 @@ class OrderDetailsController extends GetxController {
     discountprice.value = ord.totalDiscount ?? 0;
     netAmount.value = ord.netAmount ?? 0;
     costDelivery.value = ord.costDelivery ?? 0;
+    serviceFee.value = ord.serviceFee ?? 0;
+    discountDetails.value = ord.discountDetails ?? '';
+    promoCode.value = ord.promoCode ?? '';
   }
 
   int getStatusStep(OrdersModel? ord) => OrderStatusResolver.stepIndex(

@@ -260,7 +260,37 @@ class _RestaourantProfileState extends State<RestaourantProfile> {
                 style: GoogleFonts.cairo(color: Colors.white, fontWeight: FontWeight.bold)),
           ),
             appBar: MyAppBar(),
-            body: RefreshIndicator(
+            body: Column(
+              children: [
+                Obx(() {
+                  final closed =
+                      restourentController.item.value.isClosed == true;
+                  if (!closed || restourentController.isloded.value) {
+                    return const SizedBox.shrink();
+                  }
+                  return Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: Colors.red.shade50,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.red.shade200),
+                    ),
+                    child: Text(
+                      'res.closed_browse'.tr,
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.cairo(
+                        color: Colors.red.shade800,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
+                    ),
+                  );
+                }),
+                Expanded(
+                  child: RefreshIndicator(
           color: Theme.of(context).primaryColor,
           onRefresh: () => restourentController.fetchData(forceRefresh: true),
               child: Obx(() {
@@ -357,7 +387,11 @@ class _RestaourantProfileState extends State<RestaourantProfile> {
                 ],
               );
               }),
-            ));
+            ),
+                ),
+              ],
+            ),
+    );
   }
 
   List<Widget> _productSlivers() {

@@ -34,8 +34,6 @@
 	<string>Older devices need location.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>نريد الوصول لموقعك الحالي لجلب المطاعم القريبة عليك</string>
-	<key>OneSignal_app_groups_key</key>
-	<string>OneSignal_app_groups_key</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

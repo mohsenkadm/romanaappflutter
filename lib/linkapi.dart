@@ -1,5 +1,6 @@
 class AppLink { 
-  static const String apiUrl="www.rummana.info";
+  // static const String apiUrl="www.rummana.info";
+  static const String apiUrl="mazyadmohammed-001-site4.ftempurl.com";
 //========================== imagestCategories ============================
   static const String getAllCategories = "Categories/GetAll";
 //========================== imagestCategories ============================
@@ -77,6 +78,9 @@ class AppLink {
   //========================== Promo 2026 ============================
   static const String validatePromoCodeGet = "PromoCode/ValidatePromoCode";
   static const String applyPromoCode = "PromoCode/ApplyPromoCode";
+  static const String quoteCart = "PromoCode/QuoteCart";
+  static const String getDiscountedProducts = "PromoCode/GetDiscountedProducts";
+  static const String getServiceFee = "AppSettings/GetServiceFee";
 
   //========================== login-user (legacy) ============================
   static const String loginUsers= "Users/Login"; 
@@ -126,6 +130,9 @@ class AppLink {
   static String ratingDriver(int orderId) => "orders/$orderId/rating/driver";
 
   //========================== support phone (admin-managed, no auth) ============================
+  static const String saveFcmToken = "Fcm/SaveFcmToken";
+  static const String removeFcmToken = "Fcm/RemoveFcmToken";
+
   static const String supportPhoneForApp = "SupportPhone/GetForApp";
   static const String supportPhoneAllForApps = "SupportPhone/GetAllForApps";
 }

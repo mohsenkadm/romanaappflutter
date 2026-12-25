@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:get/get.dart';
-import 'package:onesignal_flutter/onesignal_flutter.dart';
 import 'package:romanaappflutter/Constant/ErrorMessage.dart';
 import 'package:romanaappflutter/Constant/otp_policy.dart';
 import 'package:romanaappflutter/Constant/session_storage.dart';
@@ -124,7 +123,6 @@ class confirmaccountController extends GetxController {
           }
           await SessionStorage.persistUser(box, userModel);
           if ((userModel.Token ?? '').isNotEmpty) {
-            OneSignal.login(userModel.userId.toString());
             await _controller.applySession(userModel);
             Get.offAll(const MainApp(),
                 duration: const Duration(milliseconds: 500),

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:romanaappflutter/Constant/ErrorMessage.dart';
 import 'package:romanaappflutter/Constant/session_storage.dart';
 import 'package:romanaappflutter/Controller/EditProfileController.dart';
 
@@ -39,7 +40,17 @@ class ForceProfileCompletion {
     if (!SessionStorage.needsCompletion(box) &&
         _showing &&
         (Get.isDialogOpen ?? false)) {
-      Get.back();
+      final ctx = Get.overlayContext;
+      if (ctx != null) {
+        final nav = Navigator.of(ctx, rootNavigator: true);
+        if (nav.canPop()) {
+          nav.pop();
+          return;
+        }
+      }
+      try {
+        Get.back(closeOverlays: false);
+      } catch (_) {}
     }
   }
 }
@@ -69,10 +80,21 @@ class _ForceProfileCompletionDialogState
 
   Future<void> _save() async {
     if (_formKey.currentState?.validate() != true) return;
-    await c.save(popOnSuccess: false, requireComplete: true);
-    if (!SessionStorage.needsCompletion(GetStorage())) {
-      if (mounted) Get.back();
+    final ok = await c.save(
+      popOnSuccess: false,
+      requireComplete: true,
+      showSuccessSnack: false,
+    );
+    if (!mounted) return;
+    if (!ok) return;
+
+    // لا تستخدم Get.back() هنا — يغلق Snackbar داخلياً ويسبب LateInitializationError
+    final nav = Navigator.of(context, rootNavigator: true);
+    if (nav.canPop()) {
+      nav.pop();
     }
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    ErrorMessage.SnackMessage('common.success'.tr, Colors.green[400]!);
   }
 
   @override
@@ -93,11 +115,22 @@ class _ForceProfileCompletionDialogState
                 () => Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    Container(
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        color: primary.withValues(alpha: 0.1),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(Icons.waving_hand_rounded,
+                          color: primary, size: 28),
+                    ),
+                    const SizedBox(height: 12),
                     Text(
                       'profile.complete_title'.tr,
                       textAlign: TextAlign.center,
                       style: GoogleFonts.cairo(
-                        fontSize: 18,
+                        fontSize: 20,
                         fontWeight: FontWeight.bold,
                         color: primary,
                       ),
@@ -109,6 +142,7 @@ class _ForceProfileCompletionDialogState
                       style: GoogleFonts.cairo(
                         fontSize: 13,
                         color: Colors.grey[700],
+                        height: 1.45,
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -168,7 +202,7 @@ class _ForceProfileCompletionDialogState
                                 ),
                               )
                             : Text(
-                                'common.save'.tr,
+                                'profile.save_continue'.tr,
                                 style: GoogleFonts.cairo(
                                   fontWeight: FontWeight.bold,
                                   fontSize: 16,

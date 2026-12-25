@@ -5,6 +5,7 @@ import 'package:awesome_dialog/awesome_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:get/get.dart';
+import 'package:romanaappflutter/Constant/discount_catalog.dart';
 import 'package:romanaappflutter/Constant/ErrorMessage.dart';
 import 'package:romanaappflutter/Constant/ListItemCard.dart';
 import 'package:romanaappflutter/Controller/AppBadgeController.dart';
@@ -330,6 +331,7 @@ class RestaourantProfileController extends GetxController {
   }) async {
     final search = searchprod.trim();
     final key = _cacheKey(SubId, search);
+    DiscountCatalog.load(int.tryParse(_restaurantId) ?? 0);
 
     if (!forceRefresh && _productCache.containsKey(key)) {
       itemprod.assignAll(_productCache[key]!);

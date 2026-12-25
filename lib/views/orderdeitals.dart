@@ -14,6 +14,7 @@ import 'package:romanaappflutter/Model/OrdersModel.dart';
 import 'package:shimmer/shimmer.dart';
 
 import '../Controller/OrderDetailsController.dart';
+import 'widgets/order_restaurant_section.dart';
 
 // ignore: camel_case_types
 class orderdeitals extends StatefulWidget {
@@ -62,6 +63,10 @@ class _Orderdeitals extends State<orderdeitals>
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 _statusStepper(primary),
+                OrderRestaurantSection(
+                  info: _ctrl.restaurantInfo.value,
+                  primary: primary,
+                ),
                 _rejectReasonBanner(primary),
                 const Divider(height: 1),
                 ..._ctrl.itemscurrent.asMap().entries.map((e) =>
@@ -565,8 +570,7 @@ class _Orderdeitals extends State<orderdeitals>
                   if (item.selectedSizeName != null &&
                       item.selectedSizeName!.isNotEmpty)
                     _infoChip(
-                        'الحجم: ${item.selectedSizeName}'
-                        '${item.selectedSizePrice != null ? " (+${item.selectedSizePrice!.toStringAsFixed(0)} د.ع)" : ""}',
+                        'الحجم: ${item.selectedSizeName}',
                         Icons.straighten,
                         primary),
                   // Ingredients
@@ -583,6 +587,19 @@ class _Orderdeitals extends State<orderdeitals>
                         style: GoogleFonts.cairo(
                             fontSize: 13, color: Colors.grey[700]),
                       ),
+                      if (item.originalPrice != null &&
+                          item.originalPrice! > (item.price ?? 0))
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: Text(
+                            '${item.originalPrice!.toStringAsFixed(0)}',
+                            style: GoogleFonts.cairo(
+                              fontSize: 12,
+                              color: Colors.grey,
+                              decoration: TextDecoration.lineThrough,
+                            ),
+                          ),
+                        ),
                       const SizedBox(width: 6),
                       Container(
                         padding: const EdgeInsets.symmetric(
@@ -678,10 +695,43 @@ class _Orderdeitals extends State<orderdeitals>
               _divider(),
               _invoiceRow('orders.invoice_discount'.tr, _ctrl.discountprice.value,
                   Icons.discount_outlined, Colors.green, index: 2),
+              if (_ctrl.promoCode.value.trim().isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: Text('برومو: ${_ctrl.promoCode.value}',
+                        style: GoogleFonts.cairo(
+                            fontSize: 12, color: Colors.green.shade800)),
+                  ),
+                ),
+              if (_ctrl.discountDetails.value.trim().isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: Text(_ctrl.discountDetails.value,
+                        textAlign: TextAlign.right,
+                        style: GoogleFonts.cairo(
+                            fontSize: 12, color: Colors.grey[700])),
+                  ),
+                ),
               _divider(),
               _invoiceRow('orders.invoice_net'.tr, _ctrl.netAmount.value,
-                  Icons.currency_exchange, primary,
-                  index: 3, bold: true),
+                  Icons.receipt_long, primary, index: 3),
+              _divider(),
+              _invoiceRow('orders.invoice_service'.tr, _ctrl.serviceFee.value,
+                  Icons.room_service_outlined, primary, index: 4),
+              _divider(),
+              _invoiceRow(
+                  'orders.invoice_due'.tr,
+                  _ctrl.netAmount.value +
+                      _ctrl.serviceFee.value +
+                      _ctrl.costDelivery.value,
+                  Icons.payments_outlined,
+                  primary,
+                  index: 5,
+                  bold: true),
             ],
           );
           }),

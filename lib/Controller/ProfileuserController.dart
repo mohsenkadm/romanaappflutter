@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
-import 'package:onesignal_flutter/onesignal_flutter.dart';
 import 'package:romanaappflutter/Constant/ErrorMessage.dart';
+import 'package:romanaappflutter/Constant/firebase_push_service.dart';
 import 'package:romanaappflutter/Constant/session_storage.dart';
 import 'package:romanaappflutter/Model/UsersModel.dart';
 
@@ -19,13 +19,9 @@ class ProfileuserController extends GetxController {
   }
 
   Future<void> toggle() async {
-    if (togglenotification.value) {
-      await OneSignal.User.pushSubscription.optOut();
-      togglenotification.value = false;
-    } else {
-      await OneSignal.User.pushSubscription.optIn();
-      togglenotification.value = true;
-    }
+    togglenotification.value = !togglenotification.value;
+    await box.write('notificationsEnabled', togglenotification.value);
+    await FirebasePushService.syncCurrentUser();
   }
 
   Future<void> fetchData() async {
@@ -35,18 +31,20 @@ class ProfileuserController extends GetxController {
     }
     final model = SessionStorage.userFromBox(box);
     user.value = model;
-    OneSignal.login(model.userId.toString());
+    togglenotification.value = FirebasePushService.notificationsEnabled();
+    await FirebasePushService.syncCurrentUser();
   }
 
   Future<void> applySession(UsersModel model) async {
     await SessionStorage.persistUser(box, model);
     user.value = model;
-    OneSignal.login(model.userId.toString());
+    await FirebasePushService.syncCurrentUser();
   }
 
   Future<void> deleteuser({int id = 0}) async {
     ErrorMessage.SnackMessage(
         'تم تسجيل اخروج من الحساب بنجاح', Colors.green[400]!);
+    await FirebasePushService.removeCurrentUser();
     await box.write('islogin', false);
     await box.write('UserId', 0);
     await box.write('userId', 0);
@@ -57,7 +55,6 @@ class ProfileuserController extends GetxController {
     await box.write('FunctionPoint', '');
     await box.write('needsProfileCompletion', false);
     await box.write('Password', '');
-    OneSignal.logout();
     user.value = null;
   }
 }

@@ -92,6 +92,8 @@ class AppTranslations extends Translations {
 
     // Restaurant / product
     'res.closed_snack': 'مغلق الان يمكنك الطلب لاحقا',
+    'res.closed_browse': 'المطعم مغلق حالياً — يمكنك التصفح فقط',
+    'res.closed_no_order': 'لا يمكن الطلب — المطعم مغلق',
     'res.rate': 'قيّم',
     'res.min_order': 'أدنى',
     'res.no_rate_now': 'لا يمكن التقييم الآن',
@@ -146,7 +148,9 @@ class AppTranslations extends Translations {
     'orders.invoice_subtotal': 'مجموع الطلب',
     'orders.invoice_delivery': 'تكلفة التوصيل',
     'orders.invoice_discount': 'الخصم',
-    'orders.invoice_net': 'الإجمالي الصافي',
+    'orders.invoice_net': 'صافي المنتجات',
+    'orders.invoice_service': 'أجور الخدمة',
+    'orders.invoice_due': 'المبلغ المستحق',
     'orders.cannot_reorder': 'لا يمكن إعادة هذا الطلب',
     'orders.status_cancelled_banner': 'تم إلغاء الطلب',
 
@@ -167,6 +171,7 @@ class AppTranslations extends Translations {
     'profile.services': 'الخدمات والإعدادات',
     'profile.about': 'عن التطبيق',
     'profile.update_location': 'تحديث موقعي',
+    'profile.delivery_addresses': 'عناوين التوصيل',
     'profile.language': 'اللغة',
     'profile.help': 'المساعدة',
     'profile.privacy': 'سياسة الخصوصية',
@@ -187,9 +192,22 @@ class AppTranslations extends Translations {
     'profile.function_point_hint': 'أقرب نقطة دالة (اختياري)',
     'profile.function_point_required': 'أقرب نقطة دالة مطلوبة',
     'profile.function_point_required_hint': 'أقرب نقطة دالة',
-    'profile.complete_title': 'أكمل ملفك الشخصي',
+    'profile.complete_title': 'أهلاً بك في رمانة',
     'profile.complete_body':
-        'لتتمكن من استخدام التطبيق يرجى إدخال اسمك الحقيقي والعنوان وأقرب نقطة دالة',
+        'أكمل معلوماتك لتسهيل توصيل طلباتك — الاسم والعنوان وأقرب نقطة دالة',
+    'profile.save_continue': 'حفظ ومتابعة',
+    'checkout.address_mismatch':
+        'تنبيه: عنوان التوصيل المختار يختلف عن موقعك الحالي',
+    'checkout.address_mismatch_km':
+        'تنبيه: عنوان التوصيل يبعد حوالي @km كم عن موقعك الحالي',
+    'checkout.restaurant_out_of_zone':
+        'هذا المطعم لا يدعم التوصيل إلى العنوان المختار',
+    'checkout.zone_check_failed':
+        'تعذر التحقق من منطقة خدمة المطعم — أعد المحاولة',
+    'map.out_of_service': 'عذراً، هذا الموقع خارج مناطق الخدمة الحالية.',
+    'map.request_service': 'طلب توفير الخدمة',
+    'map.checking_coverage': 'جاري التحقق من منطقة الخدمة...',
+    'map.coverage_check_failed': 'تعذر التحقق من منطقة الخدمة',
     'profile.otp_title': 'تأكيد رقم الهاتف',
     'profile.otp_hint':
         'أدخل كود التحقق المكون من 6 أرقام المرسل عبر واتساب إلى الرقم الجديد',
@@ -286,6 +304,8 @@ class AppTranslations extends Translations {
     'home.search_hint': 'Search restaurants or products',
 
     'res.closed_snack': 'Closed now — you can order later',
+    'res.closed_browse': 'This restaurant is closed — browsing only',
+    'res.closed_no_order': 'You can’t order — the restaurant is closed',
     'res.rate': 'Rate',
     'res.min_order': 'Min',
     'res.no_rate_now': 'Rating is not available now',
@@ -339,7 +359,9 @@ class AppTranslations extends Translations {
     'orders.invoice_subtotal': 'Subtotal',
     'orders.invoice_delivery': 'Delivery fee',
     'orders.invoice_discount': 'Discount',
-    'orders.invoice_net': 'Grand total',
+    'orders.invoice_net': 'Products net',
+    'orders.invoice_service': 'Service fee',
+    'orders.invoice_due': 'Amount due',
     'orders.cannot_reorder': 'This order cannot be reordered',
     'orders.status_cancelled_banner': 'Order cancelled',
 
@@ -358,6 +380,7 @@ class AppTranslations extends Translations {
     'profile.services': 'Services & settings',
     'profile.about': 'About the app',
     'profile.update_location': 'Update my location',
+    'profile.delivery_addresses': 'Delivery addresses',
     'profile.language': 'Language',
     'profile.help': 'Help',
     'profile.privacy': 'Privacy policy',
@@ -378,9 +401,22 @@ class AppTranslations extends Translations {
     'profile.function_point_hint': 'Nearest landmark (optional)',
     'profile.function_point_required': 'Nearest landmark is required',
     'profile.function_point_required_hint': 'Nearest landmark',
-    'profile.complete_title': 'Complete your profile',
+    'profile.complete_title': 'Welcome to Rummana',
     'profile.complete_body':
-        'To use the app, enter your real name, address, and nearest landmark',
+        'Complete your details to make delivery easier — name, address, and nearest landmark',
+    'profile.save_continue': 'Save & continue',
+    'checkout.address_mismatch':
+        'Note: the selected delivery address differs from your current location',
+    'checkout.address_mismatch_km':
+        'Note: delivery address is about @km km from your current location',
+    'checkout.restaurant_out_of_zone':
+        'This restaurant does not deliver to the selected address',
+    'checkout.zone_check_failed':
+        'Could not verify the restaurant service area — try again',
+    'map.out_of_service': 'Sorry, this location is outside current service areas.',
+    'map.request_service': 'Request service coverage',
+    'map.checking_coverage': 'Checking service area...',
+    'map.coverage_check_failed': 'Could not verify the service area',
     'profile.otp_title': 'Confirm phone number',
     'profile.otp_hint':
         'Enter the 6-digit code sent via WhatsApp to the new number',

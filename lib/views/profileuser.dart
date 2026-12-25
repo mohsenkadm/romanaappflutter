@@ -6,9 +6,8 @@ import 'package:get/get.dart';
 import 'package:romanaappflutter/Controller/ProfileuserController.dart';
 import 'package:romanaappflutter/Controller/SupportPhoneController.dart';
 import 'package:romanaappflutter/views/Accounts.dart';
-import 'package:romanaappflutter/Constant/location_storage.dart';
-import 'package:romanaappflutter/views/CoverageGate.dart';
 import 'package:romanaappflutter/views/EditProfile.dart';
+import 'package:romanaappflutter/views/SavedAddressesPage.dart';
 import 'package:romanaappflutter/views/login.dart';
 import 'package:romanaappflutter/views/provicy.dart';
 import 'package:romanaappflutter/views/questions_view.dart';
@@ -513,14 +512,12 @@ class _ProfileuserState extends State<Profileuser>
             _buildAnimatedItem(
               itemIndex++,
               _buildMenuTile(
-                icon: Icons.my_location_rounded,
-                title: 'profile.update_location'.tr,
-                subtitle: LocationStorage.zoneName != null
-                    ? 'الزون: ${LocationStorage.zoneName}'
-                    : 'تحديث الموقع والتحقق من التغطية',
-                onTap: () async {
+                icon: Icons.bookmark_added_rounded,
+                title: 'profile.delivery_addresses'.tr,
+                subtitle: 'البيت، العمل، وعناوينك المحفوظة',
+                onTap: () {
                   Get.to(
-                    () => const CoverageGate(),
+                    () => const SavedAddressesPage(),
                     duration: const Duration(milliseconds: 500),
                     transition: Transition.rightToLeftWithFade,
                   );

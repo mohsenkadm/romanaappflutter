@@ -4,8 +4,6 @@ platform :ios, '15.0'
 # CocoaPods analytics sends network stats synchronously affecting flutter build latency.
 ENV['COCOAPODS_DISABLE_STATS'] = 'true'
 
-# Avoid Xcode "Multiple commands produce …/XCFrameworkIntermediates/OneSignal*"
-# when Runner + Notification Service Extension both depend on OneSignalXCFramework.
 install! 'cocoapods', :disable_input_output_paths => true
 
 project 'Runner', {
@@ -39,13 +37,6 @@ target 'Runner' do
   target 'RunnerTests' do
     inherit! :search_paths
   end
-end
-
-# Keep linkage identical to Runner. Mismatched static/dynamic linkage makes
-# CocoaPods emit duplicate OneSignal XCFramework copy commands.
-target 'OneSignalNotificationRommana' do
-  use_frameworks!
-  pod 'OneSignalXCFramework', '>= 5.0.0', '< 6.0'
 end
 
 post_install do |installer|

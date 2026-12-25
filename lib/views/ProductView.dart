@@ -5,6 +5,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:romanaappflutter/Constant/FillImageProductsCarousel.dart';
+import 'package:romanaappflutter/Constant/closed_restaurant_guard.dart';
 import 'package:romanaappflutter/Controller/ProductController.dart';
 import 'package:romanaappflutter/Controller/ShoppingCardController.dart';
 import 'package:romanaappflutter/Model/ProductIngredientModel.dart';
@@ -214,8 +215,8 @@ class _ProductViewState extends State<ProductView>
   Widget _priceAndQty(Color primary, Color secondary) {
     return Obx(() {
       final base = (_controller.item.value.ProductsPrice ?? 0).toDouble();
-      final extra = _controller.selectedSize.value?.sizePrice ?? 0.0;
-      final effectiveUnit = base + extra;
+      final selected = _controller.selectedSize.value;
+      final effectiveUnit = selected != null ? selected.sizePrice : base;
       final total = effectiveUnit * _controller.count.value;
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -325,7 +326,7 @@ class _ProductViewState extends State<ProductView>
                               fontWeight: FontWeight.bold,
                               color: sel ? Colors.white : primary,
                               fontSize: 14)),
-                      Text('+ ${sz.sizePrice.toStringAsFixed(0)} د.ع',
+                      Text('${sz.sizePrice.toStringAsFixed(0)} د.ع',
                           style: GoogleFonts.cairo(
                               fontSize: 11,
                               color:
@@ -469,6 +470,11 @@ class _ProductViewState extends State<ProductView>
   }
 
   Widget _addToCartButton(Color primary) {
+    final blocked = ClosedRestaurantGuard.isBlocked(
+      restaurantId: _controller.item.value.RestaurantId,
+      productFlag: _controller.item.value.restaurantClosed,
+    );
+    final color = blocked ? Colors.grey : primary;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: ScaleTransition(
@@ -478,7 +484,19 @@ class _ProductViewState extends State<ProductView>
           width: double.infinity,
           height: 54,
           child: ElevatedButton.icon(
-            onPressed: () {
+            onPressed: () async {
+              if (blocked) {
+                ClosedRestaurantGuard.blockAdd(
+                  restaurantId: _controller.item.value.RestaurantId,
+                  productFlag: true,
+                );
+                return;
+              }
+              if (await ClosedRestaurantGuard.blockIfServerClosed(
+                _controller.item.value.RestaurantId,
+              )) {
+                return;
+              }
               final added =
                   _controller.AddToListCard(_controller.item.value);
               if (added) {
@@ -491,13 +509,14 @@ class _ProductViewState extends State<ProductView>
             },
             icon: const Icon(Icons.shopping_cart_checkout,
                 color: Colors.white, size: 22),
-            label: Text('إضافة إلى السلة',
+            label: Text(
+                blocked ? 'res.closed_no_order'.tr : 'إضافة إلى السلة',
                 style: GoogleFonts.cairo(
                     fontSize: 17,
                     fontWeight: FontWeight.bold,
                     color: Colors.white)),
             style: ElevatedButton.styleFrom(
-              backgroundColor: primary,
+              backgroundColor: color,
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(30)),
               elevation: 4,

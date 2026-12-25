@@ -1,5 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
   android:exported="false" package="com.romanashop">
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
    <application
@@ -40,12 +41,11 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
-
-        <!-- OneSignal: native extension that styles order-status notifications
-             and pins them on top of the system tray (ongoing) until the order
-             is delivered or canceled. -->
         <meta-data
-            android:name="com.onesignal.NotificationServiceExtension"
-            android:value="com.romanashop.OrderStatusNotificationExtension" />
+            android:name="firebase_messaging_installation_id_enabled"
+            android:value="true" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="romana_user_high_importance" />
     </application>
 </manifest>
